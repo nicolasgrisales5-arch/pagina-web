@@ -1,0 +1,244 @@
+
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recordatorio de Agua con Gelatina</title>
+    <!-- Incluye Tailwind CSS para un diseño moderno y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilos personalizados para animaciones y la interfaz */
+        .notification-enter-active, .notification-leave-active {
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+        }
+        .notification-enter-from, .notification-leave-to {
+            opacity: 0;
+            transform: translateY(-20px);
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        
+        /* Estilos para los selectores de tiempo */
+        input[type="time"] {
+            border: 1px solid #d1d5db; /* gray-300 */
+            border-radius: 0.5rem; /* rounded-lg */
+            padding: 0.5rem; /* p-2 */
+            background-color: #f9fafb; /* gray-50 */
+            color: #111827; /* gray-900 */
+        }
+
+        .dark input[type="time"] {
+            background-color: #374151; /* gray-700 */
+            border-color: #4b5563; /* gray-600 */
+            color: #f9fafb; /* white */
+        }
+        
+        /* Estilos para el modo oscuro */
+        .dark .bg-white {
+            background-color: #1a202c; /* dark gray */
+        }
+        .dark .text-gray-800 {
+            color: #e2e8f0; /* light gray */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 font-sans antialiased min-h-screen flex items-center justify-center p-4">
+
+    <!-- Contenedor principal de la aplicación -->
+    <div class="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 md:p-8 space-y-6 transform transition-all duration-300 hover:shadow-2xl">
+
+        <!-- Sección de encabezado -->
+        <div class="text-center space-y-2">
+            <svg class="w-16 h-16 text-blue-500 mx-auto" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2C6.486 2 2 6.486 2 12s4.486 10 10 10 10-4.486 10-10S17.514 2 12 2zm0 18c-4.411 0-8-3.589-8-8s3.589-8 8-8 8 3.589 8 8-3.589 8-8 8zM9 11h2V9a1 1 0 012 0v2h2a1 1 0 010 2h-2v2a1 1 0 01-2 0v-2H9a1 1 0 010-2z" />
+            </svg>
+            <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">Recordatorio de Hidratación</h1>
+            <p class="text-gray-600 dark:text-gray-400 text-sm md:text-base">Configura tus horarios para no olvidar tomar agua con gelatina.</p>
+            <div id="notification-status" class="flex items-center justify-center space-x-2 text-sm">
+                <span class="font-medium">Notificaciones:</span>
+                <span id="status-text" class="px-2 py-1 rounded-full text-white">Cargando...</span>
+            </div>
+        </div>
+
+        <!-- Seccion para configurar los horarios -->
+        <div id="settings-page" class="fade-in space-y-4">
+            <h2 class="text-xl font-bold text-center text-gray-900 dark:text-white">Configurar Horarios</h2>
+            <p class="text-center text-sm text-gray-600 dark:text-gray-400">Selecciona las 5 horas para tus recordatorios diarios.</p>
+            <form id="reminders-form" class="space-y-4">
+                <div id="time-inputs" class="space-y-2">
+                    <!-- Los inputs de tiempo se generarán aquí con JavaScript -->
+                </div>
+                <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition duration-200 transform hover:scale-105">
+                    Guardar Horarios
+                </button>
+                <div class="flex items-center justify-center">
+                    <button id="request-permission-button" class="mt-4 text-sm text-blue-500 hover:text-blue-700 transition duration-200">Activar Notificaciones</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Contenedor para mostrar mensajes de notificación -->
+        <div id="notification-container" class="relative min-h-[4rem]">
+            <div id="message" class="absolute inset-x-0 mx-auto text-center p-4 rounded-lg shadow-inner notification-enter-from" role="alert">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Variables de la interfaz y elementos DOM ---
+        const remindersForm = document.getElementById('reminders-form');
+        const timeInputsContainer = document.getElementById('time-inputs');
+        const messageContainer = document.getElementById('message');
+        const statusText = document.getElementById('status-text');
+        const requestPermissionButton = document.getElementById('request-permission-button');
+        const numReminders = 5;
+
+        // --- Funciones de utilidad ---
+
+        // Función para mostrar un mensaje de notificación
+        function showMessage(msg, isSuccess = true) {
+            const styleClasses = isSuccess
+                ? "bg-green-100 text-green-700 dark:bg-green-800 dark:text-green-200"
+                : "bg-red-100 text-red-700 dark:bg-red-800 dark:text-red-200";
+            messageContainer.textContent = msg;
+            messageContainer.className = `absolute inset-x-0 mx-auto text-center p-4 rounded-lg shadow-inner notification-enter-active notification-enter-to ${styleClasses}`;
+            setTimeout(() => {
+                messageContainer.classList.remove('notification-enter-to');
+                messageContainer.classList.add('notification-leave-to');
+            }, 5000);
+        }
+
+        // Función para actualizar el estado visual de las notificaciones
+        function updateNotificationStatus(permission) {
+            if (permission === "granted") {
+                statusText.textContent = "Activadas";
+                statusText.className = "px-2 py-1 rounded-full bg-green-500 text-white";
+                requestPermissionButton.style.display = 'none';
+            } else if (permission === "denied") {
+                statusText.textContent = "Bloqueadas";
+                statusText.className = "px-2 py-1 rounded-full bg-red-500 text-white";
+                requestPermissionButton.textContent = "Habilitar en la configuración del navegador";
+                requestPermissionButton.disabled = true;
+                requestPermissionButton.style.cursor = 'not-allowed';
+            } else { // "default"
+                statusText.textContent = "Desactivadas";
+                statusText.className = "px-2 py-1 rounded-full bg-yellow-500 text-white";
+                requestPermissionButton.style.display = 'block';
+                requestPermissionButton.textContent = "Activar Notificaciones";
+                requestPermissionButton.disabled = false;
+                requestPermissionButton.style.cursor = 'pointer';
+            }
+        }
+
+        // Genera los campos de entrada de tiempo
+        function generateTimeInputs(times = []) {
+            timeInputsContainer.innerHTML = '';
+            for (let i = 0; i < numReminders; i++) {
+                const input = document.createElement('input');
+                input.type = 'time';
+                input.name = `time-${i}`;
+                input.required = true;
+                input.className = 'w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200 dark:bg-gray-700 dark:text-white';
+                if (times[i]) {
+                    input.value = times[i];
+                }
+                timeInputsContainer.appendChild(input);
+            }
+        }
+
+        // --- Lógica de la aplicación ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Cargar horarios guardados de localStorage si existen
+            const savedTimes = JSON.parse(localStorage.getItem('reminderTimes') || '[]');
+            generateTimeInputs(savedTimes);
+            
+            // Actualizar el estado de la notificación al cargar la página
+            updateNotificationStatus(Notification.permission);
+        });
+
+        // Solicitar permisos de notificación
+        requestPermissionButton.addEventListener('click', async () => {
+            if (!('Notification' in window)) {
+                showMessage("Este navegador no soporta notificaciones de escritorio.", false);
+                return;
+            }
+
+            const permission = await Notification.requestPermission();
+            updateNotificationStatus(permission);
+            
+            if (permission === "granted") {
+                showMessage("¡Permiso de notificaciones concedido!", true);
+            } else if (permission === "denied") {
+                showMessage("El permiso fue denegado. No podremos enviarte notificaciones.", false);
+            } else {
+                showMessage("El permiso no fue concedido. Por favor, actívalo en la configuración del navegador.", false);
+            }
+        });
+
+        // Maneja el envío del formulario y programa las notificaciones
+        remindersForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const times = Array.from(timeInputsContainer.querySelectorAll('input[type="time"]')).map(input => input.value);
+            
+            // Guardar los horarios en localStorage
+            localStorage.setItem('reminderTimes', JSON.stringify(times));
+            showMessage("¡Horarios guardados! Tus recordatorios han sido actualizados.", true);
+
+            // Cancelar notificaciones anteriores si las hay
+            cancelAllScheduledNotifications();
+
+            // Programar nuevas notificaciones si los permisos están concedidos
+            if (Notification.permission === "granted") {
+                programNotifications(times);
+                showMessage("Las notificaciones han sido programadas con éxito.", true);
+            } else {
+                showMessage("Horarios guardados, pero las notificaciones no están activadas. Por favor, concede el permiso.", false);
+            }
+        });
+
+        // Programar notificaciones
+        function programNotifications(times) {
+            times.forEach((time, index) => {
+                if (time) {
+                    const [hours, minutes] = time.split(':').map(Number);
+                    const now = new Date();
+                    const reminderDate = new Date();
+                    reminderDate.setHours(hours, minutes, 0, 0);
+
+                    // Si el recordatorio ya pasó hoy, programarlo para mañana
+                    if (reminderDate < now) {
+                        reminderDate.setDate(reminderDate.getDate() + 1);
+                    }
+                    
+                    const timeUntilReminder = reminderDate.getTime() - now.getTime();
+                    
+                    setTimeout(() => {
+                        // Comprobar de nuevo el permiso antes de mostrar la notificación
+                        if (Notification.permission === "granted") {
+                            new Notification('Recordatorio de Agua con Gelatina', {
+                                body: `¡Hora de tu vaso de agua con gelatina! Te toca el vaso número ${index + 1}.`,
+                                icon: 'https://cdn-icons-png.flaticon.com/512/3238/3238031.png'
+                            });
+                        }
+                    }, timeUntilReminder);
+                }
+            });
+        }
+
+        // Función para cancelar todas las notificaciones programadas (no es un API nativo, es una simulación)
+        function cancelAllScheduledNotifications() {
+            // No hay una API nativa para esto. La forma de hacerlo es limpiar los timeouts existentes.
+            // Para este prototipo, simplemente los reemplazamos al llamar a programNotifications de nuevo.
+            // En una aplicación real, se usaría un Service Worker.
+            console.log("Simulando la cancelación de notificaciones anteriores.");
+        }
+    </script>
+</body>
+</html>
